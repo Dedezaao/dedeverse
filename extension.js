@@ -3,12 +3,14 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
+import Soup from 'gi://Soup?version=3.0';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 export default class DedeVerse extends Extension {
     enable() {
         this._cancel = new Gio.Cancellable();
+        this._http = new Soup.Session({timeout:10});
         this._menu = Main.panel.statusArea.dateMenu.menu;
         this._root = new St.BoxLayout({vertical:true, style_class:'dv-root'});
         try {
@@ -21,20 +23,25 @@ export default class DedeVerse extends Extension {
             const portrait = new St.Bin({style_class:'dv-portrait',x_expand:true});
             const avatar = Gio.File.new_for_path(this.path + '/assets/avatar.webp');
             if (avatar.query_exists(null))
-                portrait.set_child(new St.Icon({gicon:new Gio.FileIcon({file:avatar}),icon_size:150,style_class:'dv-avatar'}));
+                portrait.set_style('background-image: url("'+avatar.get_uri()+'"); background-size: cover;');
             else portrait.set_child(new St.Icon({icon_name:'avatar-default-symbolic',icon_size:90}));
             header.add_child(portrait);
             const identity = new St.BoxLayout({vertical:true});
             identity.add_child(new St.Label({text:'DEDEVERSE',style_class:'dv-title'}));
-            identity.add_child(new St.Label({text:'EARTH 1610 // SPIDER AWAKENING',style_class:'dv-kicker'}));
+            identity.add_child(new St.Label({text:'EARTH 1610 // INTO THE MULTIVERSE',style_class:'dv-kicker'}));
             this._clock = new St.Label({style_class:'dv-clock'});
             
             header.add_child(identity);
             left.add_child(header);
             const time = this._card('LOCAL TIME // MULTIVERSE',right);
+            time.add_style_class_name('dv-time');
             time.add_child(this._clock);
             this._date = new St.Label({style_class:'dv-date'});
             time.add_child(this._date);
+            this._calendarCard=this._card('CALENDÁRIO // MISSÕES',right);
+            this._month=new Date();this._month.setDate(1);
+            this._calendarBody=new St.BoxLayout({vertical:true,style_class:'dv-calendar'});
+            this._calendarCard.add_child(this._calendarBody);this._renderCalendar();
             const media = this._card('SPOTIFY // NOW PLAYING',left);
             const song = new St.BoxLayout({style_class:'dv-row'});
             this._art = new St.Icon({icon_name:'audio-x-generic-symbolic',icon_size:72,style_class:'dv-art'});
@@ -54,6 +61,8 @@ export default class DedeVerse extends Extension {
                 if(method==='PlayPause')this._playIcon=button.get_child();
             }
             media.add_child(controls);
+            this._positionLabel=new St.Label({text:'— / —',style_class:'dv-muted'});media.add_child(this._positionLabel);
+            this._progress=this._makeMeter(media);
             const row = new St.BoxLayout({vertical:true,style_class:'dv-column'});
             const focus = new St.BoxLayout({vertical:true,style_class:'dv-card',x_expand:true});
             focus.add_child(new St.Label({text:'FOCO // POMODORO',style_class:'dv-kicker'}));
@@ -68,11 +77,7 @@ export default class DedeVerse extends Extension {
             this._meters = {};
             for(const key of ['CPU','RAM','DISCO']){
                 const label=new St.Label({text:key+' —'});
-                const bar=new St.Widget({style_class:'dv-meter',layout_manager:new Clutter.BinLayout()});
-                const fill=new St.Widget({style_class:'dv-fill',x_align:Clutter.ActorAlign.START,y_expand:true,width:0});
-                bar.add_child(fill);sys.add_child(label);sys.add_child(bar);
-                this._meters[key]={label,fill,bar,value:0};
-                bar.connect('notify::width',()=>{fill.width=Math.max(0,bar.width*this._meters[key].value/100);});
+                sys.add_child(label);this._meters[key]={label,...this._makeMeter(sys)};
             }
             row.add_child(sys);
             right.add_child(row);
@@ -119,7 +124,38 @@ export default class DedeVerse extends Extension {
     _meter(key,value) {
         const m=this._meters[key];m.value=Number.isFinite(value)?Math.max(0,Math.min(100,value)):0;
         m.label.text=key+'  '+(Number.isFinite(value)?Math.round(value)+'%':'—');
-        m.fill.width=Math.max(0,m.bar.width*m.value/100);
+        m.update(m.value);
+    }
+    _makeMeter(parent) {
+        const bar=new St.Widget({style_class:'dv-meter',layout_manager:new Clutter.FixedLayout(),x_expand:true});
+        const fill=new St.Widget({style_class:'dv-fill',height:7,width:0,x:0,y:0});
+        bar.add_child(fill);parent.add_child(bar);
+        let value=0;
+        const update=v=>{value=Math.max(0,Math.min(100,Number(v)||0));fill.width=Math.max(0,bar.width*value/100);};
+        bar.connect('notify::width',()=>update(value));
+        return {bar,fill,update};
+    }
+    _renderCalendar() {
+        this._calendarBody.destroy_all_children();
+        const nav=new St.BoxLayout({style_class:'dv-row'});
+        this._button(nav,'‹',()=>{this._month.setMonth(this._month.getMonth()-1);this._renderCalendar();});
+        nav.add_child(new St.Label({text:this._month.toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).toUpperCase(),x_expand:true,y_align:Clutter.ActorAlign.CENTER}));
+        this._button(nav,'›',()=>{this._month.setMonth(this._month.getMonth()+1);this._renderCalendar();});
+        this._calendarBody.add_child(nav);
+        const headings=new St.BoxLayout({style_class:'dv-calendar-row'});
+        for(const d of ['D','S','T','Q','Q','S','S'])headings.add_child(new St.Label({text:d,style_class:'dv-day dv-muted'}));
+        this._calendarBody.add_child(headings);
+        const first=new Date(this._month.getFullYear(),this._month.getMonth(),1);
+        const today=new Date();
+        for(let week=0;week<6;week++){
+            const row=new St.BoxLayout({style_class:'dv-calendar-row'});
+            for(let day=0;day<7;day++){
+                const d=new Date(first.getFullYear(),first.getMonth(),1-first.getDay()+week*7+day);
+                const same=d.toDateString()===today.toDateString();
+                row.add_child(new St.Label({text:String(d.getDate()),style_class:'dv-day'+(same?' dv-today':d.getMonth()!==first.getMonth()?' dv-muted':'')}));
+            }
+            this._calendarBody.add_child(row);
+        }
     }
     _toggleFocus() {
         if(this._deadline){this._remaining=Math.max(0,Math.ceil((this._deadline-GLib.get_monotonic_time())/1e6));this._deadline=0;}
@@ -128,7 +164,9 @@ export default class DedeVerse extends Extension {
     }
     _tick() {
         const now=GLib.DateTime.new_now_local();
-        this._clock.text=now.format('%H:%M:%S');
+        this._clock.text=now.format('%H:%M');
+        const day=now.format('%Y-%m-%d');if(this._lastDay!==day){this._lastDay=day;this._renderCalendar();}
+        this._pollPosition();
         this._date.text=now.format('%A, %d/%m/%Y');
         if(this._deadline){this._remaining=Math.max(0,Math.ceil((this._deadline-GLib.get_monotonic_time())/1e6));if(!this._remaining){this._deadline=0;Main.notify('DEDEVERSE','Sessão de foco concluída!');}}
         this._focusLabel.text=String(Math.floor(this._remaining/60)).padStart(2,'0')+':'+String(this._remaining%60).padStart(2,'0');
@@ -171,18 +209,42 @@ export default class DedeVerse extends Extension {
         const status=this._proxy?.get_cached_property('PlaybackStatus')?.deep_unpack();
         this._playStatus.text=status==='Playing'?'REPRODUZINDO':status==='Paused'?'PAUSADO':'OFFLINE';
         this._playIcon.icon_name=status==='Playing'?'media-playback-pause-symbolic':'media-playback-start-symbolic';
+        this._duration=Number(get('mpris:length')??0);
         const url=get('mpris:artUrl')??'';
         if(url!==this._artUrl){this._artUrl=url;this._loadArt(url);}
     }
+    _pollPosition() {
+        const proxy=this._proxy;
+        if(!proxy||!this._duration){this._positionLabel.text='— / —';this._progress.update(0);return;}
+        if(this._positionPending)return;
+        const cancel=this._cancel;this._positionPending=true;
+        proxy.get_connection().call(proxy.get_name(),proxy.get_object_path(),'org.freedesktop.DBus.Properties','Get',new GLib.Variant('(ss)',['org.mpris.MediaPlayer2.Player','Position']),null,Gio.DBusCallFlags.NO_AUTO_START,1500,cancel,(conn,res)=>{
+            if(cancel.is_cancelled())return;
+            this._positionPending=false;
+            try {
+                const [v]=conn.call_finish(res).deep_unpack();
+                if(proxy!==this._proxy)return;
+                const position=Number(v.deep_unpack());
+                const fmt=n=>{const sec=Math.max(0,Math.floor(n/1e6));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');};
+                this._positionLabel.text=fmt(position)+' / '+fmt(this._duration);
+                this._progress.update(position/this._duration*100);
+            }catch(e){}
+        });
+    }
     _loadArt(url) {
-        this._artCancel?.cancel();
-        this._artCancel=new Gio.Cancellable();
+        this._artCancel?.cancel();this._artCancel=new Gio.Cancellable();
         const cancel=this._artCancel;
         this._art.gicon=null;this._art.icon_name='audio-x-generic-symbolic';
-        // Local files only in this build. Remote cover support will be added separately.
-        if(!url.startsWith('file://'))return;
-        const file=Gio.File.new_for_uri(url);
-        if(file.is_native())this._art.gicon=new Gio.FileIcon({file});
+        if(url.startsWith('file://')){
+            const file=Gio.File.new_for_uri(url);if(file.is_native())this._art.gicon=new Gio.FileIcon({file});return;
+        }
+        if(!/^https:\/\/i\.scdn\.co\/image\/[a-zA-Z0-9]+$/.test(url))return;
+        const msg=Soup.Message.new('GET',url);
+        this._http.send_and_read_async(msg,GLib.PRIORITY_DEFAULT,cancel,(session,res)=>{
+            try{const bytes=session.send_and_read_finish(res);if(cancel.is_cancelled()||msg.get_status()!==200||bytes.get_size()>4000000)return;
+                this._art.gicon=new Gio.BytesIcon({bytes});
+            }catch(e){}
+        });
     }
     _mediaCall(method) {
         const proxy=this._proxy;if(!proxy)return;
@@ -196,6 +258,7 @@ export default class DedeVerse extends Extension {
     disable() {
         this._cancel?.cancel();
         this._artCancel?.cancel();this._artCancel=null;this._artUrl=null;
+        this._http?.abort();this._http=null;this._positionPending=false;this._duration=0;this._lastDay=null;
         if(this._native){for(const {actor,visible} of this._native)actor.visible=visible;this._native=null;}
         this._menu?.box.remove_style_class_name('dv-menu');
         this._menu?.box.remove_style_class_name('dv-native-theme');
