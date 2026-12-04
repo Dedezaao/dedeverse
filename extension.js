@@ -21,30 +21,35 @@ export default class DedeVerse extends Extension {
             this._root.add_child(columns);
             const header = new St.BoxLayout({style_class:'dv-header',vertical:true});
             const portrait = new St.Bin({style_class:'dv-portrait',x_expand:true});
-            const avatar = Gio.File.new_for_path(this.path + '/assets/avatar.webp');
-            if (avatar.query_exists(null))
+            const hero=Gio.File.new_for_path(this.path+'/assets/hero.png');
+            const avatar=Gio.File.new_for_path(this.path+'/assets/avatar.webp');
+            if(hero.query_exists(null))
+                portrait.set_style('background-image: url("'+hero.get_uri()+'"); background-size: contain; background-repeat: no-repeat;');
+            else if (avatar.query_exists(null))
                 portrait.set_style('background-image: url("'+avatar.get_uri()+'"); background-size: cover;');
             else portrait.set_child(new St.Icon({icon_name:'avatar-default-symbolic',icon_size:90}));
             header.add_child(portrait);
             const identity = new St.BoxLayout({vertical:true});
             identity.add_child(new St.Label({text:'DEDEVERSE',style_class:'dv-title'}));
-            identity.add_child(new St.Label({text:'EARTH 1610 // INTO THE MULTIVERSE',style_class:'dv-kicker'}));
+            identity.add_child(new St.Label({text:'EARTH 1610 // COMIC MISSIONS',style_class:'dv-kicker'}));
             this._clock = new St.Label({style_class:'dv-clock'});
             
-            header.add_child(identity);
+            if(!hero.query_exists(null))header.add_child(identity);else identity.destroy();
             left.add_child(header);
-            const time = this._card('LOCAL TIME // MULTIVERSE',right);
+            const time = this._card('',right);
+            time.get_first_child().hide();
+            this._weekday=new St.Label({style_class:'dv-weekday'});time.add_child(this._weekday);
             time.add_style_class_name('dv-time');
             time.add_child(this._clock);
             this._date = new St.Label({style_class:'dv-date'});
             time.add_child(this._date);
-            this._calendarCard=this._card('CALENDÁRIO // MISSÕES',right);
+            this._calendarCard=this._card('CALENDÁRIO',right);
             this._month=new Date();this._month.setDate(1);
             this._calendarBody=new St.BoxLayout({vertical:true,style_class:'dv-calendar'});
             this._calendarCard.add_child(this._calendarBody);this._renderCalendar();
-            const media = this._card('SPOTIFY // NOW PLAYING',left);
+            const media = this._card('Spotify',left);media.add_style_class_name('dv-spotify');
             const song = new St.BoxLayout({style_class:'dv-row'});
-            this._art = new St.Icon({icon_name:'audio-x-generic-symbolic',icon_size:72,style_class:'dv-art'});
+            this._art = new St.Icon({icon_name:'audio-x-generic-symbolic',icon_size:180,style_class:'dv-art'});
             song.add_child(this._art);
             const details = new St.BoxLayout({vertical:true,x_expand:true,style_class:'dv-song'});
             song.add_child(details);media.add_child(song);
@@ -63,28 +68,22 @@ export default class DedeVerse extends Extension {
             media.add_child(controls);
             this._positionLabel=new St.Label({text:'— / —',style_class:'dv-muted'});media.add_child(this._positionLabel);
             this._progress=this._makeMeter(media);
-            const row = new St.BoxLayout({vertical:true,style_class:'dv-column'});
-            const focus = new St.BoxLayout({vertical:true,style_class:'dv-card',x_expand:true});
-            focus.add_child(new St.Label({text:'FOCO // POMODORO',style_class:'dv-kicker'}));
-            this._focusLabel = new St.Label({text:'25:00',style_class:'dv-clock'});
-            focus.add_child(this._focusLabel);
-            const fc = new St.BoxLayout({style_class:'dv-row'});
-            this._button(fc,'Iniciar / pausar',()=>this._toggleFocus());
-            this._button(fc,'Reset',()=>{this._deadline=0;this._remaining=1500;this._tick();});
-            focus.add_child(fc); row.add_child(focus);
-            const sys = new St.BoxLayout({vertical:true,style_class:'dv-card',x_expand:true});
-            sys.add_child(new St.Label({text:'SYSTEM // STATUS',style_class:'dv-kicker'}));
-            this._meters = {};
-            for(const key of ['CPU','RAM','DISCO']){
-                const label=new St.Label({text:key+' —'});
-                sys.add_child(label);this._meters[key]={label,...this._makeMeter(sys)};
-            }
-            row.add_child(sys);
-            right.add_child(row);
+            this._missions=this._card('ACTIVE MISSIONS',right);
+            this._projectPath=GLib.build_filenamev([GLib.get_user_config_dir(),'dedeverse','projects.json']);
+            this._projects=[];this._showDone=false;
+            this._loadProjects();
+            this._projectList=new St.BoxLayout({vertical:true,style_class:'dv-calendar'});
+            this._missions.add_child(this._projectList);
+            const missionActions=new St.BoxLayout({style_class:'dv-row'});
+            this._button(missionActions,'+ Novo',()=>this._editProject(-1));
+            this._button(missionActions,'Ativos / concluídos',()=>{this._showDone=!this._showDone;this._renderProjects();});
+            this._missions.add_child(missionActions);
+            this._editor=new St.BoxLayout({vertical:true,style_class:'dv-calendar'});this._missions.add_child(this._editor);
+            this._renderProjects();
             const links = new St.BoxLayout({style_class:'dv-row'});
-            for (const [label,url] of [['ChatGPT','https://chatgpt.com/'],['Agenda','https://calendar.google.com/'],['Gmail','https://mail.google.com/'],['GitHub','https://github.com/']])
+            for (const [label,url] of [['ChatGPT','https://chatgpt.com/'],['Agenda','https://calendar.google.com/'],['Gmail','https://mail.google.com/'],['GitHub','https://github.com/'],['Spotify','https://open.spotify.com/']])
                 this._button(links,label,()=>{this._menu.close();try { Gio.AppInfo.launch_default_for_uri(url,null); } catch(e){logError(e);}});
-            left.add_child(links);
+            right.add_child(links);
             const nativeButton = new St.Button({label:'Agenda e notificações do GNOME  ▾',style_class:'dv-button',can_focus:true});
             this._root.add_child(nativeButton);
             this._native = this._menu.box.get_children().map(actor=>({actor,visible:actor.visible}));
@@ -100,9 +99,9 @@ export default class DedeVerse extends Extension {
             this._menu.box.add_style_class_name('dv-native-theme');
             this._remaining=1500; this._deadline=0;
             this._menu.box.insert_child_at_index(this._root,0);
-            this._tick(); this._system();
+            this._tick();
             this._timer=GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT,1,()=>{this._tick();return GLib.SOURCE_CONTINUE;});
-            this._systemTimer=GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT,5,()=>{this._system();return GLib.SOURCE_CONTINUE;});
+            
             this._watch=Gio.bus_watch_name(Gio.BusType.SESSION,'org.mpris.MediaPlayer2.spotify',Gio.BusNameWatcherFlags.NONE,
                 ()=>this._connectSpotify(),()=>{this._disconnectSpotify();this._refreshSpotify();});
         } catch(e) {this.disable();throw e;}
@@ -157,6 +156,59 @@ export default class DedeVerse extends Extension {
             this._calendarBody.add_child(row);
         }
     }
+    _loadProjects() {
+        try {
+            const file=Gio.File.new_for_path(this._projectPath);
+            if(!file.query_exists(null))return;
+            const [,bytes]=file.load_contents(null);
+            const data=JSON.parse(new TextDecoder().decode(bytes));
+            if(!Array.isArray(data))throw new Error('Invalid projects file');
+            this._projects=data.filter(p=>p&&typeof p.name==='string');
+        }catch(e){this._projectReadError=true;logError(e);}
+    }
+    _saveProjects() {
+        if(this._projectReadError){Main.notify('DEDEVERSE','Arquivo de projetos inválido; alterações não salvas.');return false;}
+        try {
+            GLib.mkdir_with_parents(GLib.path_get_dirname(this._projectPath),448);
+            Gio.File.new_for_path(this._projectPath).replace_contents(new TextEncoder().encode(JSON.stringify(this._projects,null,2)),null,false,Gio.FileCreateFlags.PRIVATE,null);
+            return true;
+        }catch(e){logError(e);Main.notify('DEDEVERSE','Não foi possível salvar as missões.');return false;}
+    }
+    _renderProjects() {
+        this._projectList.destroy_all_children();
+        this._projectList.add_child(new St.Label({text:this._showDone?'CONCLUÍDOS':'EM ANDAMENTO',style_class:'dv-muted'}));
+        let count=0;
+        this._projects.forEach((p,i)=>{
+            if(Boolean(p.done)!==this._showDone)return;
+            count++;
+            const row=new St.BoxLayout({style_class:'dv-mission'});
+            const label=new St.Label({text:p.name+(p.description?' — '+p.description:''),x_expand:true,y_align:Clutter.ActorAlign.CENTER});
+            label.clutter_text.ellipsize=Pango.EllipsizeMode.END;
+            row.add_child(label);
+            const edit=this._iconButton(row,'document-edit-symbolic','Editar',()=>this._editProject(i));edit.x_expand=false;
+            const done=this._iconButton(row,p.done?'edit-undo-symbolic':'emblem-ok-symbolic',p.done?'Reativar':'Concluir',()=>{p.done=!p.done;if(!this._saveProjects())p.done=!p.done;this._renderProjects();});done.x_expand=false;
+            this._projectList.add_child(row);
+        });
+        if(!count)this._projectList.add_child(new St.Label({text:'Nenhuma missão nesta categoria.',style_class:'dv-muted'}));
+    }
+    _editProject(index) {
+        this._editor.destroy_all_children();
+        const p=this._projects[index]??{};
+        const name=new St.Entry({hint_text:'Nome do projeto',text:p.name??'',can_focus:true,style_class:'dv-entry'});
+        const desc=new St.Entry({hint_text:'Descrição',text:p.description??'',can_focus:true,style_class:'dv-entry'});
+        this._editor.add_child(name);this._editor.add_child(desc);
+        const actions=new St.BoxLayout({style_class:'dv-row'});
+        this._button(actions,'Salvar',()=>{
+            const n=name.get_text().trim();if(!n)return;
+            const old=this._projects.slice();
+            const item={...p,name:n.slice(0,80),description:desc.get_text().trim().slice(0,120),done:Boolean(p.done)};
+            if(index<0)this._projects.push(item);else this._projects[index]=item;
+            if(!this._saveProjects()){this._projects=old;return;}
+            this._editor.destroy_all_children();this._renderProjects();
+        });
+        this._button(actions,'Cancelar',()=>this._editor.destroy_all_children());this._editor.add_child(actions);
+        name.grab_key_focus();
+    }
     _toggleFocus() {
         if(this._deadline){this._remaining=Math.max(0,Math.ceil((this._deadline-GLib.get_monotonic_time())/1e6));this._deadline=0;}
         else {if(!this._remaining)this._remaining=1500;this._deadline=GLib.get_monotonic_time()+this._remaining*1e6;}
@@ -167,9 +219,9 @@ export default class DedeVerse extends Extension {
         this._clock.text=now.format('%H:%M');
         const day=now.format('%Y-%m-%d');if(this._lastDay!==day){this._lastDay=day;this._renderCalendar();}
         this._pollPosition();
-        this._date.text=now.format('%A, %d/%m/%Y');
-        if(this._deadline){this._remaining=Math.max(0,Math.ceil((this._deadline-GLib.get_monotonic_time())/1e6));if(!this._remaining){this._deadline=0;Main.notify('DEDEVERSE','Sessão de foco concluída!');}}
-        this._focusLabel.text=String(Math.floor(this._remaining/60)).padStart(2,'0')+':'+String(this._remaining%60).padStart(2,'0');
+        this._weekday.text=now.format('%A').toUpperCase();
+        this._date.text=now.format('%d de %B de %Y').toUpperCase();
+
     }
     _system() {
         try {
@@ -268,6 +320,7 @@ export default class DedeVerse extends Extension {
         this._watch=this._timer=this._systemTimer=0;
         this._disconnectSpotify();
         this._root?.destroy();
+        this._projectReadError=false;this._projects=null;this._projectList=null;this._editor=null;this._missions=null;
         this._root=this._clock=this._track=this._artist=this._stats=this._focusLabel=this._menu=this._cancel=this._cpu=this._date=this._meters=this._art=this._playIcon=this._playStatus=null;
     }
 }
