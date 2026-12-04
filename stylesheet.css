@@ -40,3 +40,18 @@
 .dv-meter { height: 7px; }
 .dv-fill { background-gradient-direction: horizontal; background-gradient-start: #ff245d; background-gradient-end: #b675ff; }
 .dv-button { border-radius: 6px; }
+
+/* Comic Missions */
+.dv-column { width: 460px; }
+.dv-portrait { height: 310px; }
+.dv-header { padding: 3px; background-gradient-direction: none; }
+.dv-time { background-image: url("assets/clock-background.svg"); background-size: cover; padding: 12px; }
+.dv-time .dv-clock { font-size: 66pt; font-weight: 900; font-style: italic; text-shadow: 4px 4px #ff245d; }
+.dv-weekday { color: #14101e; background-color: #ffd230; font-weight: 900; font-style: italic; padding: 5px 12px; }
+.dv-card { background-image: url("assets/card-texture.svg"); background-size: cover; }
+.dv-spotify .dv-kicker { color: #1ed760; font-size: 14pt; }
+.dv-art { icon-size: 180px; }
+.dv-song { width: 230px; }
+.dv-mission { spacing: 6px; background-color: #241332; border-left: 4px solid #ff245d; padding: 4px; }
+.dv-mission .dv-button { padding: 4px; }
+.dv-entry { background-color: #120b20; color: white; border: 1px solid #a855f7; border-radius: 6px; padding: 6px; }
