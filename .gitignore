@@ -2,3 +2,6 @@ assets/avatar.*
 *.zip
 .env*
 node_modules/
+
+assets/hero.png
+projects.json
