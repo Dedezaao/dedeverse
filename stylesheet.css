@@ -1,11 +1,22 @@
-.dv-root { background-color: #110b1c; border: 2px solid #8338ec; border-radius: 16px; padding: 14px; spacing: 10px; color: #f8f1ff; }
-.dv-header { spacing: 14px; padding: 10px; border-left: 5px solid #ff174f; background-gradient-direction: horizontal; background-gradient-start: #3b195d; background-gradient-end: #110b1c; }
-.dv-title { font-size: 28pt; font-weight: 900; font-style: italic; color: #ffffff; text-shadow: 2px 2px #ff174f; }
+.dv-root { background-color: #10091c; border: 2px solid #ff245d; border-radius: 18px; padding: 14px; spacing: 10px; color: #f8f1ff; }
+.dv-columns { spacing: 12px; }
+.dv-column { spacing: 10px; width: 335px; }
+.dv-header { spacing: 8px; padding: 12px; border-left: 5px solid #ff174f; border-radius: 10px; background-gradient-direction: horizontal; background-gradient-start: #4a1768; background-gradient-end: #150d27; }
+.dv-portrait { height: 154px; }
+.dv-title { font-size: 30pt; font-weight: 900; font-style: italic; color: #ffffff; text-shadow: 3px 3px #ff174f; }
 .dv-kicker { color: #ffd230; font-size: 10pt; font-weight: bold; }
-.dv-clock { font-size: 20pt; font-weight: bold; font-style: italic; color: #ffffff; }
-.dv-card { background-color: #21152f; border: 1px solid #8338ec; border-radius: 12px; padding: 10px; spacing: 6px; }
+.dv-clock { font-size: 36pt; font-weight: 900; font-style: italic; color: #ffffff; text-shadow: 2px 2px #ff174f; }
+.dv-date { color: #d8c4ee; font-size: 12pt; }
+.dv-card { background-color: #21152f; border: 2px solid #8338ec; border-radius: 12px; padding: 10px; spacing: 8px; }
 .dv-track { font-size: 16pt; font-weight: bold; color: #ffffff; }
-.dv-row { spacing: 8px; }
-.dv-button { background-color: #40265e; border: 1px solid #a45df0; border-radius: 8px; padding: 7px 12px; color: white; }
+.dv-row { spacing: 6px; }
+.dv-song { spacing: 3px; width: 190px; }
+.dv-muted { color: #bf9ee7; font-size: 9pt; }
+.dv-button { background-color: #40265e; border: 1px solid #a45df0; border-radius: 8px; padding: 7px 8px; color: white; font-size: 10pt; }
 .dv-button:hover, .dv-button:focus { background-color: #ff174f; }
-.dv-avatar { border-radius: 12px; }
+.dv-media-button { padding: 10px; }
+.dv-avatar, .dv-art { border-radius: 10px; }
+.dv-meter { background-color: #47325c; height: 7px; border-radius: 4px; }
+.dv-fill { background-color: #c084fc; border-radius: 4px; }
+.dv-native-theme .calendar-day-base:selected { background-color: #ff245d; color: white; }
+.dv-native-theme .message { background-color: #271937; }
