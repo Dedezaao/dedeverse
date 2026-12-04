@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><defs><pattern id="d" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.5" fill="#b52be1" opacity=".25"/></pattern></defs><rect width="600" height="400" fill="#150e24"/><path d="M0 0H180L0 145ZM600 400H410L600 230Z" fill="url(#d)"/><path d="M600 0L555 0 600 55Z" fill="#a51446"/></svg>
