@@ -20,3 +20,23 @@
 .dv-fill { background-color: #c084fc; border-radius: 4px; }
 .dv-native-theme .calendar-day-base:selected { background-color: #ff245d; color: white; }
 .dv-native-theme .message { background-color: #271937; }
+
+/* Into the Multiverse — original comic art */
+.dv-root { background-image: url("assets/comic-background.svg"); background-size: cover; border: 3px solid #ff245d; padding: 16px; }
+.dv-columns { spacing: 14px; }
+.dv-column { width: 425px; }
+.dv-header { background-image: url("assets/hero-frame.svg"); background-size: cover; border: 2px solid #ff245d; padding: 8px; }
+.dv-portrait { height: 260px; border-radius: 6px; }
+.dv-title { font-size: 35pt; }
+.dv-time { border: 2px solid #ff245d; background-color: rgba(21,9,36,0.96); }
+.dv-time .dv-clock { font-size: 58pt; }
+.dv-card { background-color: rgba(22,13,38,0.96); }
+.dv-song { width: 270px; }
+.dv-art { icon-size: 90px; }
+.dv-calendar { spacing: 3px; }
+.dv-calendar-row { spacing: 4px; }
+.dv-day { width: 45px; height: 23px; text-align: center; padding-top: 3px; font-weight: bold; }
+.dv-today { background-color: #ff245d; border-radius: 6px; color: white; }
+.dv-meter { height: 7px; }
+.dv-fill { background-gradient-direction: horizontal; background-gradient-start: #ff245d; background-gradient-end: #b675ff; }
+.dv-button { border-radius: 6px; }
