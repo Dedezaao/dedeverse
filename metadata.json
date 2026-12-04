@@ -1,0 +1,10 @@
+{
+  "uuid": "dedeverse@dedezaao.github.io",
+  "name": "DEDEVERSE",
+  "description": "Comic-inspired date menu companion",
+  "shell-version": [
+    "50"
+  ],
+  "version": 1,
+  "url": "https://github.com/Dedezaao/dedeverse"
+}
