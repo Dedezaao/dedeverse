@@ -1,0 +1,4 @@
+assets/avatar.*
+*.zip
+.env*
+node_modules/
