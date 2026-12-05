@@ -30,6 +30,8 @@ for glyph in 0 1 2 3 4 5 6 7 8 9 colon; do
         install -m 644 "assets/digits/$glyph.png" "$dest/assets/digits/"
     fi
 done
+mkdir -p "$dest/assets/icons"
+install -m 644 assets/icons/*.svg "$dest/assets/icons/"
 echo "Installed: $dest"
 echo 'Log out and back in on Wayland, then run:'
 echo "gnome-extensions enable $uuid"
