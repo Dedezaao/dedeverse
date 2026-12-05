@@ -89,3 +89,9 @@
 .dv-root .dv-time { background-image: url("assets/clock-background.svg"); background-size: cover; }
 .dv-player-meter .dv-fill { background-gradient-direction: none; background-color: #ff174f; }
 .dv-dock .dv-button { min-width: 24px; min-height: 24px; }
+
+/* 0.6.2 Comic Clock: preserve nonnegative spacing */
+.dv-root .dv-time { spacing: 5px; }
+.dv-digits { spacing: 0px; }
+.dv-weekday { padding: 3px 14px; font-size: 11pt; border-radius: 2px; }
+.dv-time .dv-date { font-size: 11pt; font-style: italic; text-align: center; }
