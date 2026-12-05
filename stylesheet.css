@@ -85,3 +85,7 @@
 .dv-mission { padding: 6px 8px; border-radius: 7px; }
 .dv-native-line { padding: 5px 8px; background-color: rgba(45,25,62,0.8); border-radius: 5px; font-size: 10pt; }
 .dv-dock { spacing: 12px; }
+
+.dv-root .dv-time { background-image: url("assets/clock-background.svg"); background-size: cover; }
+.dv-player-meter .dv-fill { background-gradient-direction: none; background-color: #ff174f; }
+.dv-dock .dv-button { min-width: 24px; min-height: 24px; }
