@@ -43,7 +43,7 @@ export default class DedeVerse extends Extension {
             this._digitRow=new St.BoxLayout({style_class:'dv-digits',x_align:Clutter.ActorAlign.CENTER});
             time.add_child(this._digitRow);
             time.add_child(this._clock);
-            this._date = new St.Label({style_class:'dv-date'});
+            this._date = new St.Label({style_class:'dv-date',x_align:Clutter.ActorAlign.CENTER});
             time.add_child(this._date);
             this._calendarCard=this._card('CALENDÁRIO',right);
             this._month=new Date();this._month.setDate(1);
@@ -242,7 +242,7 @@ export default class DedeVerse extends Extension {
             const ready=files.every(f=>f.query_exists(null));
             this._clock.visible=!ready;this._digitRow.visible=ready;
             if(ready)for(let i=0;i<files.length;i++){
-                const glyph=new St.Bin({width:hhmm[i]===':'?43:86,height:94});
+                const glyph=new St.Bin({width:hhmm[i]===':'?32:92,height:104});
                 glyph.set_style('background-image: url("'+files[i].get_uri()+'"); background-size: contain; background-repeat: no-repeat;');
                 this._digitRow.add_child(glyph);
             }
@@ -251,7 +251,7 @@ export default class DedeVerse extends Extension {
         this._pollPosition();
 
         this._weekday.text=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA','SÁBADO','DOMINGO'][now.get_day_of_week()-1];
-        this._date.text=now.format('%d de %B de %Y').toUpperCase();
+        this._date.text=new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'}).toUpperCase();
 
     }
     _refreshNative() {
