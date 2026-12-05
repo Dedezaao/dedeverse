@@ -55,3 +55,21 @@
 .dv-mission { spacing: 6px; background-color: #241332; border-left: 4px solid #ff245d; padding: 4px; }
 .dv-mission .dv-button { padding: 4px; }
 .dv-entry { background-color: #120b20; color: white; border: 1px solid #a855f7; border-radius: 6px; padding: 6px; }
+
+/* Visual Revolution — image assets loaded by local installer */
+.dv-digits { spacing: 0; }
+.dv-weekday { padding: 5px 14px; border-radius: 3px; color: #100818; }
+.dv-time .dv-date { font-weight: bold; color: #f8f5ff; text-align: center; }
+.dv-player-controls { spacing: 24px; padding: 6px; }
+.dv-player-controls .dv-button { background-color: transparent; border: 0; border-radius: 24px; padding: 12px; }
+.dv-player-controls .dv-button:hover, .dv-player-controls .dv-button:focus { background-color: #49335c; }
+.dv-player-controls .dv-play-main { background-color: #ff174f; color: #100818; border-radius: 30px; padding: 16px; }
+.dv-player-controls .dv-play-main:hover, .dv-player-controls .dv-play-main:focus { background-color: #ff5780; }
+.dv-calendar-nav { spacing: 6px; }
+.dv-calendar-nav .dv-button { background-color: transparent; border: 0; padding: 6px; }
+.dv-calendar-nav .dv-button:hover, .dv-calendar-nav .dv-button:focus { background-color: #49335c; }
+.dv-calendar-row { spacing: 5px; }
+.dv-day { width: 43px; height: 26px; padding: 3px 0 0; text-align: center; }
+.dv-dock { spacing: 10px; padding: 5px; }
+.dv-dock .dv-button { padding: 10px; background-color: #241934; border-radius: 10px; border: 1px solid #7950a3; }
+.dv-dock .dv-button:hover, .dv-dock .dv-button:focus { background-color: #ff174f; }
