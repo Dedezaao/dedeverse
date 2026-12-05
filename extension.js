@@ -51,7 +51,7 @@ export default class DedeVerse extends Extension {
             this._calendarCard.add_child(this._calendarBody);this._renderCalendar();
             const media = this._card('Spotify',left);media.add_style_class_name('dv-spotify');
             const song = new St.BoxLayout({style_class:'dv-row'});
-            this._art = new St.Icon({icon_name:'audio-x-generic-symbolic',icon_size:180,style_class:'dv-art'});
+            this._art = new St.Icon({icon_name:'audio-x-generic-symbolic',icon_size:116,style_class:'dv-art'});
             song.add_child(this._art);
             const details = new St.BoxLayout({vertical:true,x_expand:true,y_align:Clutter.ActorAlign.CENTER,style_class:'dv-song'});
             song.add_child(details);media.add_child(song);
@@ -75,23 +75,30 @@ export default class DedeVerse extends Extension {
             this._positionLabel=new St.Label({text:'—',style_class:'dv-muted',x_expand:true});
             this._durationLabel=new St.Label({text:'—',style_class:'dv-muted'});
             times.add_child(this._positionLabel);times.add_child(this._durationLabel);media.add_child(times);media.add_child(controls);
-            // Read-only notification summary. Never reparent native actors.
+            // Independent notification actors; never move native GNOME actors.
             try {
-                const card=this._card('NOTIFICAÇÕES',left);
+                const card=this._card('',left);
+                card.get_first_child().hide();
                 card.add_style_class_name('dv-notifications');
-                this._notificationHeading=card.get_first_child();
-                this._notificationRows=[];
-                for(let i=0;i<3;i++){
-                    const row=new St.BoxLayout({style_class:'dv-notification-row'});
-                    const icon=new St.Icon({icon_name:'preferences-system-notifications-symbolic',icon_size:16,y_align:Clutter.ActorAlign.CENTER});
-                    const label=new St.Label({text:'',x_expand:true,y_align:Clutter.ActorAlign.CENTER});
-                    label.clutter_text.ellipsize=Pango.EllipsizeMode.END;
-                    const time=new St.Label({text:'',style_class:'dv-muted',y_align:Clutter.ActorAlign.CENTER});
-                    row.add_child(icon);row.add_child(label);row.add_child(time);card.add_child(row);
-                    this._notificationRows.push({row,icon,label,time});row.hide();
-                }
-                this._notificationEmpty=new St.Label({text:'Carregando…',style_class:'dv-muted'});
-                card.add_child(this._notificationEmpty);
+                const heading=new St.BoxLayout({style_class:'dv-notification-heading'});
+                heading.add_child(new St.Icon({icon_name:'preferences-system-notifications-symbolic',icon_size:20,y_align:Clutter.ActorAlign.CENTER}));
+                heading.add_child(new St.Label({text:'Notificações',style_class:'dv-notification-title',x_expand:true,y_align:Clutter.ActorAlign.CENTER}));
+                this._notificationHeading=new St.Label({text:'0',style_class:'dv-notification-badge',y_align:Clutter.ActorAlign.CENTER});
+                heading.add_child(this._notificationHeading);card.add_child(heading);
+                this._notificationScroll=new St.ScrollView({style_class:'dv-notification-scroll',height:100,x_expand:true,overlay_scrollbars:true,hscrollbar_policy:St.PolicyType.NEVER,vscrollbar_policy:St.PolicyType.AUTOMATIC});
+                this._notificationList=new St.BoxLayout({vertical:true,style_class:'dv-notification-list',x_expand:true});
+                this._notificationScroll.set_child(this._notificationList);card.add_child(this._notificationScroll);
+                this._notificationExpanded=false;
+                this._notificationExpand=new St.Button({label:'Expandir notificações',style_class:'dv-notification-expand',can_focus:true,reactive:true});
+                this._notificationExpand.connect('clicked',()=>{
+                    this._notificationExpanded=!this._notificationExpanded;
+                    this._notificationScroll.height=this._notificationExpanded?180:100;
+                    this._notificationExpand.label=this._notificationExpanded?'Recolher notificações':'Expandir notificações';
+                });
+                card.add_child(this._notificationExpand);
+                this._iconCacheDir=GLib.build_filenamev([GLib.get_user_cache_dir(),'dedeverse','icons']);
+                this._iconRemoteEnabled=Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(),'dedeverse','enable-remote-icons'])).query_exists(null);
+                this._iconPending=new Set();this._iconFailed=new Set();this._notificationSignature=null;
             }catch(e){logError(e,'DEDEVERSE: notification card');}
             this._missions=this._card('ACTIVE MISSIONS',right);
             this._projectPath=GLib.build_filenamev([GLib.get_user_config_dir(),'dedeverse','projects.json']);
@@ -274,38 +281,93 @@ export default class DedeVerse extends Extension {
         this._date.text=new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'}).toUpperCase();
 
     }
+    _brandSlug(app) {
+        // Strict allowlist: never transmit arbitrary app names or notification text.
+        const names={'whatsapp':'whatsapp','gmail':'gmail','firefox':'firefox','mozilla firefox':'firefox','google chrome':'google-chrome','chrome':'google-chrome','spotify':'spotify','telegram':'telegram','discord':'discord','slack':'slack','github':'github','chatgpt':'chatgpt','google calendar':'google-calendar','google agenda':'google-calendar','microsoft teams':'microsoft-teams','jira':'jira','outlook':'microsoft-outlook','microsoft outlook':'microsoft-outlook'};
+        const key=app.trim().toLowerCase();return Object.hasOwn(names,key)?names[key]:null;
+    }
+    _notificationIcon(source,n,app) {
+        const slug=this._brandSlug(app);
+        const native=source.icon??n.icon??null;
+        // Prefer a native full-colour icon, not a generic symbolic placeholder.
+        const names=native instanceof Gio.ThemedIcon?native.get_names():[];
+        if(native&&(!names.length||names.some(v=>!v.endsWith('-symbolic')&&!/^(application-x-executable|dialog-information|notification|image-missing)$/.test(v))))return native;
+        if(slug){
+            const local=Gio.File.new_for_path(this.path+'/assets/icons/'+slug+'.svg');
+            const cache=Gio.File.new_for_path(this._iconCacheDir+'/'+slug+'.png');
+            if(cache.query_exists(null))return new Gio.FileIcon({file:cache});
+            if(local.query_exists(null))return new Gio.FileIcon({file:local});
+            this._fetchBrandIcon(slug);
+        }
+        return native??new Gio.ThemedIcon({name:'preferences-system-notifications-symbolic'});
+    }
+    _fetchBrandIcon(slug) {
+        if(!this._iconRemoteEnabled||!this._http||this._iconPending.has(slug)||this._iconFailed.has(slug))return;
+        const pending=this._iconPending,failed=this._iconFailed,cancel=this._cancel,dir=this._iconCacheDir;
+        pending.add(slug);
+        try{
+            const msg=Soup.Message.new('GET','https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/'+slug+'.png');
+            this._http.send_and_read_async(msg,GLib.PRIORITY_DEFAULT,cancel,(session,res)=>{
+                pending.delete(slug);
+                try{
+                    const bytes=session.send_and_read_finish(res);
+                    if(cancel.is_cancelled())return;
+                    const data=bytes.get_data();
+                    if(msg.get_status()!==200||data.length<8||data.length>524288||![137,80,78,71,13,10,26,10].every((v,i)=>data[i]===v)){failed.add(slug);return;}
+                    GLib.mkdir_with_parents(dir,448);
+                    Gio.File.new_for_path(dir+'/'+slug+'.png').replace_contents(data,null,false,Gio.FileCreateFlags.PRIVATE,null);
+                    this._notificationSignature=null;
+                }catch(e){if(!cancel.is_cancelled())failed.add(slug);}
+            });
+        }catch(e){pending.delete(slug);failed.add(slug);}
+    }
     _refreshNotifications() {
-        if(!this._notificationRows?.length||!this._notificationEmpty)return;
+        if(!this._notificationList||!this._notificationHeading)return;
         try{
             const entries=[];
             for(const source of Main.messageTray.getSources()){
                 for(const n of source.notifications??[]){
                     const app=String(source.title??'GNOME');
                     const stamp=Number(n.datetime?.to_unix?.()??0);
-                    const title=String(n.title??'Nova notificação').replace(/\s+/g,' ').trim();
-                    entries.push({app,title,stamp});
+                    const clean=v=>String(v??'').replace(/\s+/g,' ').trim().slice(0,150);
+                    entries.push({source,n,app,stamp,title:clean(n.title)||'Nova notificação',body:clean(n.body),unseen:!n.acknowledged});
                 }
             }
             entries.sort((a,b)=>b.stamp-a.stamp);
-            this._notificationHeading.text='NOTIFICAÇÕES'+(entries.length?'  ·  '+entries.length:'');
-            this._notificationEmpty.text='Nenhuma notificação';
-            this._notificationEmpty.visible=entries.length===0;
             const now=GLib.DateTime.new_now_local().to_unix();
-            this._notificationRows.forEach(({row,icon,label,time},i)=>{
-                const item=entries[i];row.visible=Boolean(item);if(!item)return;
-                const value=(item.app+' · '+item.title).slice(0,110);
-                if(label.text!==value)label.text=value;
-                const app=item.app.toLowerCase();
-                const name=/mail|gmail|thunderbird/.test(app)?'mail-unread-symbolic':/whatsapp|telegram|signal/.test(app)?'chat-message-new-symbolic':/calendar|agenda/.test(app)?'x-office-calendar-symbolic':'preferences-system-notifications-symbolic';
-                if(icon.icon_name!==name)icon.icon_name=name;
-                const mins=Math.max(0,Math.floor((now-item.stamp)/60));
-                time.text=!item.stamp?'':mins<1?'agora':mins<60?mins+' min':mins<1440?Math.floor(mins/60)+' h':Math.floor(mins/1440)+' d';
-            });
+            const fresh=entries.filter(e=>e.unseen).length;
+            this._notificationHeading.text=fresh?fresh+' novas':entries.length+' total';
+            const signature=JSON.stringify(entries.map(e=>[e.app,e.title,e.body,e.stamp,e.unseen]));
+            if(signature===this._notificationSignature){
+                for(const {time,stamp} of this._notificationRows??[])time.text=this._notificationAge(now,stamp);
+                return;
+            }
+            this._notificationSignature=signature;
+            this._notificationList.destroy_all_children();this._notificationRows=[];
+            if(!entries.length){
+                this._notificationList.add_child(new St.Label({text:'Nenhuma notificação',style_class:'dv-muted'}));
+                return;
+            }
+            for(const item of entries){
+                const row=new St.BoxLayout({style_class:'dv-notification-row',x_expand:true});
+                const icon=new St.Icon({gicon:this._notificationIcon(item.source,item.n,item.app),icon_size:28,y_align:Clutter.ActorAlign.CENTER});
+                const details=new St.BoxLayout({vertical:true,x_expand:true,style_class:'dv-notification-details'});
+                const title=new St.Label({text:item.app,style_class:'dv-notification-app'});
+                const body=new St.Label({text:item.title+(item.body&&item.body!==item.title?' · '+item.body:''),style_class:'dv-notification-body'});
+                title.clutter_text.ellipsize=Pango.EllipsizeMode.END;body.clutter_text.ellipsize=Pango.EllipsizeMode.END;
+                details.add_child(title);details.add_child(body);
+                const time=new St.Label({text:this._notificationAge(now,item.stamp),style_class:'dv-muted',y_align:Clutter.ActorAlign.CENTER});
+                row.add_child(icon);row.add_child(details);row.add_child(time);
+                this._notificationList.add_child(row);this._notificationRows.push({time,stamp:item.stamp});
+            }
         }catch(e){
-            this._notificationRows.forEach(({row})=>row.hide());
-            this._notificationEmpty.text='Notificações indisponíveis';this._notificationEmpty.show();
+            this._notificationSignature=null;
             if(!this._notificationError){this._notificationError=true;logError(e,'DEDEVERSE: notification summary');}
         }
+    }
+    _notificationAge(now,stamp) {
+        const mins=Math.max(0,Math.floor((now-stamp)/60));
+        return !stamp?'':mins<1?'agora':mins<60?mins+' min':mins<1440?Math.floor(mins/60)+' h':Math.floor(mins/1440)+' d';
     }
     _system() {
         try {
@@ -413,7 +475,7 @@ export default class DedeVerse extends Extension {
         if(this._watch)Gio.bus_unwatch_name(this._watch);
         if(this._timer)GLib.Source.remove(this._timer);
         if(this._notificationTimer)GLib.Source.remove(this._notificationTimer);
-        this._notificationTimer=0;this._notificationRows=null;this._notificationEmpty=null;this._notificationHeading=null;this._notificationError=false;
+        this._notificationTimer=0;this._notificationRows=null;this._notificationEmpty=null;this._notificationHeading=null;this._notificationError=false;this._notificationScroll=null;this._notificationExpand=null;this._notificationSignature=null;this._iconRemoteEnabled=false;
         if(this._systemTimer)GLib.Source.remove(this._systemTimer);
         this._watch=this._timer=this._systemTimer=0;
         this._disconnectSpotify();
