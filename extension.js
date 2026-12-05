@@ -70,7 +70,7 @@ export default class DedeVerse extends Extension {
             }
             
             this._repeatButton=this._iconButton(controls,'media-playlist-repeat-symbolic','Repetir',()=>this._toggleMediaProperty('LoopStatus'));this._repeatButton.x_expand=false;this._repeatButton.hide();
-            this._progress=this._makeMeter(media);
+            this._progress=this._makeMeter(media);this._progress.bar.add_style_class_name('dv-player-meter');
             const times=new St.BoxLayout({style_class:'dv-row'});
             this._positionLabel=new St.Label({text:'—',style_class:'dv-muted',x_expand:true});
             this._durationLabel=new St.Label({text:'—',style_class:'dv-muted'});
@@ -90,6 +90,9 @@ export default class DedeVerse extends Extension {
             const links = new St.BoxLayout({style_class:'dv-dock',x_align:Clutter.ActorAlign.CENTER});
             for (const [label,url,icon] of [['ChatGPT','https://chatgpt.com/','system-search-symbolic'],['Agenda','https://calendar.google.com/','x-office-calendar-symbolic'],['Gmail','https://mail.google.com/','mail-unread-symbolic'],['GitHub','https://github.com/','applications-development-symbolic'],['Spotify','https://open.spotify.com/','audio-x-generic-symbolic']]){
                 const b=this._iconButton(links,icon,label,()=>{this._menu.close();try { Gio.AppInfo.launch_default_for_uri(url,null); } catch(e){logError(e);}});b.x_expand=false;
+                const dockIcons={ChatGPT:'chatgpt',GitHub:'github',Gmail:'gmail',Spotify:'spotify',Agenda:'agenda'};
+                const file=Gio.File.new_for_path(this.path+'/assets/icons/'+dockIcons[label]+'.svg');
+                if(file.query_exists(null))b.get_child().gicon=new Gio.FileIcon({file});
             }
             this._root.add_child(links);
             this._notificationCard=this._card('NOTIFICAÇÕES',left);
@@ -102,6 +105,7 @@ export default class DedeVerse extends Extension {
             // Keep native actors intact; expose them on demand.
             this._native.forEach(({actor})=>actor.hide());
             this._nativeOpen=false;
+            const settings=this._iconButton(links,'emblem-system-symbolic','Configurações do GNOME',()=>{this._menu.close();try{Gio.Subprocess.new(['gnome-control-center'],Gio.SubprocessFlags.NONE);}catch(e){try{Gio.Subprocess.new(['gnome-control-center'],Gio.SubprocessFlags.NONE);}catch(err){Main.notify('DEDEVERSE','Configurações indisponíveis');}}});settings.x_expand=false;
             nativeButton.connect('clicked',()=>{
                 this._nativeOpen=!this._nativeOpen;
                 for(const {actor,visible} of this._native)actor.visible=this._nativeOpen&&visible;
@@ -278,6 +282,7 @@ export default class DedeVerse extends Extension {
             const source=dateMenu._eventSource;
             const start=new Date();start.setHours(0,0,0,0);const end=new Date(start);end.setDate(end.getDate()+1);
             if(!source?.hasCalendars){render(this._agendaList,[],'Configure uma agenda nas Contas Online');return;}
+            if(source.isLoading){render(this._agendaList,[],'Carregando compromissos…');return;}
             const events=source.getEvents(start,end);
             const lines=events.slice(0,3).map(e=>{const d=new Date(e.date??e.start);const time=Number.isNaN(d.getTime())?'':d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · ';return (e.allDay?'Dia inteiro · ':time)+(e.summary??e.title??'Compromisso');});
             render(this._agendaList,lines,'Nenhum compromisso hoje');
