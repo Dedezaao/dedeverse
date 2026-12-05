@@ -75,6 +75,24 @@ export default class DedeVerse extends Extension {
             this._positionLabel=new St.Label({text:'—',style_class:'dv-muted',x_expand:true});
             this._durationLabel=new St.Label({text:'—',style_class:'dv-muted'});
             times.add_child(this._positionLabel);times.add_child(this._durationLabel);media.add_child(times);media.add_child(controls);
+            // Read-only notification summary. Never reparent native actors.
+            try {
+                const card=this._card('NOTIFICAÇÕES',left);
+                card.add_style_class_name('dv-notifications');
+                this._notificationHeading=card.get_first_child();
+                this._notificationRows=[];
+                for(let i=0;i<3;i++){
+                    const row=new St.BoxLayout({style_class:'dv-notification-row'});
+                    const icon=new St.Icon({icon_name:'preferences-system-notifications-symbolic',icon_size:16,y_align:Clutter.ActorAlign.CENTER});
+                    const label=new St.Label({text:'',x_expand:true,y_align:Clutter.ActorAlign.CENTER});
+                    label.clutter_text.ellipsize=Pango.EllipsizeMode.END;
+                    const time=new St.Label({text:'',style_class:'dv-muted',y_align:Clutter.ActorAlign.CENTER});
+                    row.add_child(icon);row.add_child(label);row.add_child(time);card.add_child(row);
+                    this._notificationRows.push({row,icon,label,time});row.hide();
+                }
+                this._notificationEmpty=new St.Label({text:'Carregando…',style_class:'dv-muted'});
+                card.add_child(this._notificationEmpty);
+            }catch(e){logError(e,'DEDEVERSE: notification card');}
             this._missions=this._card('ACTIVE MISSIONS',right);
             this._projectPath=GLib.build_filenamev([GLib.get_user_config_dir(),'dedeverse','projects.json']);
             this._projects=[];this._showDone=false;
@@ -112,6 +130,8 @@ export default class DedeVerse extends Extension {
             this._remaining=1500; this._deadline=0;
             this._menu.box.insert_child_at_index(this._root,0);
             this._tick();
+            this._refreshNotifications();
+            this._notificationTimer=GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT,4,()=>{this._refreshNotifications();return GLib.SOURCE_CONTINUE;});
             this._timer=GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT,1,()=>{this._tick();return GLib.SOURCE_CONTINUE;});
             
             this._watch=Gio.bus_watch_name(Gio.BusType.SESSION,'org.mpris.MediaPlayer2.spotify',Gio.BusNameWatcherFlags.NONE,
@@ -254,35 +274,38 @@ export default class DedeVerse extends Extension {
         this._date.text=new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'}).toUpperCase();
 
     }
-    _refreshNative() {
-        if(!this._notificationList||!this._agendaList)return;
-        const dateMenu=Main.panel.statusArea.dateMenu;
-        const render=(list,lines,empty)=>{
-            const signature=JSON.stringify(lines);
-            if(list._dvSignature===signature)return;
-            list._dvSignature=signature;list.destroy_all_children();
-            for(const line of lines.length?lines:[empty]){
-                const l=new St.Label({text:String(line).slice(0,160),style_class:'dv-native-line'});l.clutter_text.ellipsize=Pango.EllipsizeMode.END;list.add_child(l);
-            }
-        };
+    _refreshNotifications() {
+        if(!this._notificationRows?.length||!this._notificationEmpty)return;
         try{
-            const lines=[];
+            const entries=[];
             for(const source of Main.messageTray.getSources()){
                 for(const n of source.notifications??[]){
-                    if(n.title)lines.push((source.title?source.title+' · ':'')+n.title);
+                    const app=String(source.title??'GNOME');
+                    const stamp=Number(n.datetime?.to_unix?.()??0);
+                    const title=String(n.title??'Nova notificação').replace(/\s+/g,' ').trim();
+                    entries.push({app,title,stamp});
                 }
             }
-            render(this._notificationList,lines.slice(-3).reverse(),'Nenhuma notificação');
-        }catch(e){render(this._notificationList,[],'Consulte o menu GNOME');}
-        try{
-            const source=dateMenu._eventSource;
-            const start=new Date();start.setHours(0,0,0,0);const end=new Date(start);end.setDate(end.getDate()+1);
-            if(!source?.hasCalendars){render(this._agendaList,[],'Configure uma agenda nas Contas Online');return;}
-            if(source.isLoading){render(this._agendaList,[],'Carregando compromissos…');return;}
-            const events=source.getEvents(start,end);
-            const lines=events.slice(0,3).map(e=>{const d=new Date(e.date??e.start);const time=Number.isNaN(d.getTime())?'':d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · ';return (e.allDay?'Dia inteiro · ':time)+(e.summary??e.title??'Compromisso');});
-            render(this._agendaList,lines,'Nenhum compromisso hoje');
-        }catch(e){render(this._agendaList,[],'Consulte a agenda do GNOME');}
+            entries.sort((a,b)=>b.stamp-a.stamp);
+            this._notificationHeading.text='NOTIFICAÇÕES'+(entries.length?'  ·  '+entries.length:'');
+            this._notificationEmpty.text='Nenhuma notificação';
+            this._notificationEmpty.visible=entries.length===0;
+            const now=GLib.DateTime.new_now_local().to_unix();
+            this._notificationRows.forEach(({row,icon,label,time},i)=>{
+                const item=entries[i];row.visible=Boolean(item);if(!item)return;
+                const value=(item.app+' · '+item.title).slice(0,110);
+                if(label.text!==value)label.text=value;
+                const app=item.app.toLowerCase();
+                const name=/mail|gmail|thunderbird/.test(app)?'mail-unread-symbolic':/whatsapp|telegram|signal/.test(app)?'chat-message-new-symbolic':/calendar|agenda/.test(app)?'x-office-calendar-symbolic':'preferences-system-notifications-symbolic';
+                if(icon.icon_name!==name)icon.icon_name=name;
+                const mins=Math.max(0,Math.floor((now-item.stamp)/60));
+                time.text=!item.stamp?'':mins<1?'agora':mins<60?mins+' min':mins<1440?Math.floor(mins/60)+' h':Math.floor(mins/1440)+' d';
+            });
+        }catch(e){
+            this._notificationRows.forEach(({row})=>row.hide());
+            this._notificationEmpty.text='Notificações indisponíveis';this._notificationEmpty.show();
+            if(!this._notificationError){this._notificationError=true;logError(e,'DEDEVERSE: notification summary');}
+        }
     }
     _system() {
         try {
@@ -389,6 +412,8 @@ export default class DedeVerse extends Extension {
         this._menu?.box.remove_style_class_name('dv-native-theme');
         if(this._watch)Gio.bus_unwatch_name(this._watch);
         if(this._timer)GLib.Source.remove(this._timer);
+        if(this._notificationTimer)GLib.Source.remove(this._notificationTimer);
+        this._notificationTimer=0;this._notificationRows=null;this._notificationEmpty=null;this._notificationHeading=null;this._notificationError=false;
         if(this._systemTimer)GLib.Source.remove(this._systemTimer);
         this._watch=this._timer=this._systemTimer=0;
         this._disconnectSpotify();
