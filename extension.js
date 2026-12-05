@@ -38,7 +38,7 @@ export default class DedeVerse extends Extension {
             left.add_child(header);
             const time = this._card('',right);
             time.get_first_child().hide();
-            this._weekday=new St.Label({style_class:'dv-weekday',x_align:Clutter.ActorAlign.CENTER,rotation_angle_z:-4});time.add_child(this._weekday);
+            this._weekday=new St.Label({style_class:'dv-weekday',x_align:Clutter.ActorAlign.CENTER});time.add_child(this._weekday);
             time.add_style_class_name('dv-time');
             this._digitRow=new St.BoxLayout({style_class:'dv-digits',x_align:Clutter.ActorAlign.CENTER});
             time.add_child(this._digitRow);
@@ -94,13 +94,9 @@ export default class DedeVerse extends Extension {
                 const file=Gio.File.new_for_path(this.path+'/assets/icons/'+dockIcons[label]+'.svg');
                 if(file.query_exists(null))b.get_child().gicon=new Gio.FileIcon({file});
             }
-            this._root.add_child(links);
-            this._notificationCard=this._card('NOTIFICAÇÕES',left);
-            this._notificationList=new St.BoxLayout({vertical:true,style_class:'dv-calendar'});this._notificationCard.add_child(this._notificationList);
-            this._agendaCard=this._card('AGENDA // HOJE',right);
-            this._agendaList=new St.BoxLayout({vertical:true,style_class:'dv-calendar'});this._agendaCard.add_child(this._agendaList);
+            right.add_child(links);
             const nativeButton = new St.Button({label:'Agenda e notificações do GNOME  ▾',style_class:'dv-button',can_focus:true});
-            links.add_child(nativeButton);nativeButton.label='GNOME';
+            this._root.add_child(nativeButton);
             this._native = this._menu.box.get_children().map(actor=>({actor,visible:actor.visible}));
             // Keep native actors intact; expose them on demand.
             this._native.forEach(({actor})=>actor.hide());
@@ -109,7 +105,7 @@ export default class DedeVerse extends Extension {
             nativeButton.connect('clicked',()=>{
                 this._nativeOpen=!this._nativeOpen;
                 for(const {actor,visible} of this._native)actor.visible=this._nativeOpen&&visible;
-                nativeButton.label=this._nativeOpen?'GNOME ▴':'GNOME ▾';
+                nativeButton.label='Agenda e notificações do GNOME '+(this._nativeOpen?'▴':'▾');
             });
             this._menu.box.add_style_class_name('dv-menu');
             this._menu.box.add_style_class_name('dv-native-theme');
@@ -246,14 +242,14 @@ export default class DedeVerse extends Extension {
             const ready=files.every(f=>f.query_exists(null));
             this._clock.visible=!ready;this._digitRow.visible=ready;
             if(ready)for(let i=0;i<files.length;i++){
-                const glyph=new St.Bin({width:hhmm[i]===':'?46:99,height:112});
+                const glyph=new St.Bin({width:hhmm[i]===':'?43:86,height:94});
                 glyph.set_style('background-image: url("'+files[i].get_uri()+'"); background-size: contain; background-repeat: no-repeat;');
                 this._digitRow.add_child(glyph);
             }
         }
         const day=now.format('%Y-%m-%d');if(this._lastDay!==day){this._lastDay=day;this._renderCalendar();}
         this._pollPosition();
-        if(!this._lastNativeSync||GLib.get_monotonic_time()-this._lastNativeSync>5000000){this._lastNativeSync=GLib.get_monotonic_time();this._refreshNative();}
+
         this._weekday.text=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA','SÁBADO','DOMINGO'][now.get_day_of_week()-1];
         this._date.text=now.format('%d de %B de %Y').toUpperCase();
 
