@@ -75,7 +75,7 @@
 .dv-dock .dv-button:hover, .dv-dock .dv-button:focus { background-color: #ff174f; }
 
 /* Premium Edition */
-.dv-digits { spacing: -8px; }
+.dv-digits { spacing: 0px; }
 .dv-weekday { padding: 5px 18px; font-size: 12pt; }
 .dv-time { background-image: url("assets/clock-background.svg"); background-size: cover; }
 .dv-song { spacing: 7px; }
@@ -84,7 +84,7 @@
 .dv-project-name { font-weight: bold; font-size: 12pt; }
 .dv-mission { padding: 6px 8px; border-radius: 7px; }
 .dv-native-line { padding: 5px 8px; background-color: rgba(45,25,62,0.8); border-radius: 5px; font-size: 10pt; }
-.dv-dock { spacing: 12px; }
+.dv-dock { spacing: 6px; }
 
 .dv-root .dv-time { background-image: url("assets/clock-background.svg"); background-size: cover; }
 .dv-player-meter .dv-fill { background-gradient-direction: none; background-color: #ff174f; }
