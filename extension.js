@@ -38,7 +38,7 @@ export default class DedeVerse extends Extension {
             left.add_child(header);
             const time = this._card('',right);
             time.get_first_child().hide();
-            this._weekday=new St.Label({style_class:'dv-weekday'});time.add_child(this._weekday);
+            this._weekday=new St.Label({style_class:'dv-weekday',x_align:Clutter.ActorAlign.CENTER,rotation_angle_z:-4});time.add_child(this._weekday);
             time.add_style_class_name('dv-time');
             this._digitRow=new St.BoxLayout({style_class:'dv-digits',x_align:Clutter.ActorAlign.CENTER});
             time.add_child(this._digitRow);
@@ -53,7 +53,7 @@ export default class DedeVerse extends Extension {
             const song = new St.BoxLayout({style_class:'dv-row'});
             this._art = new St.Icon({icon_name:'audio-x-generic-symbolic',icon_size:180,style_class:'dv-art'});
             song.add_child(this._art);
-            const details = new St.BoxLayout({vertical:true,x_expand:true,style_class:'dv-song'});
+            const details = new St.BoxLayout({vertical:true,x_expand:true,y_align:Clutter.ActorAlign.CENTER,style_class:'dv-song'});
             song.add_child(details);media.add_child(song);
             this._track = new St.Label({text:'Spotify desconectado',style_class:'dv-track'});
             this._track.clutter_text.ellipsize = Pango.EllipsizeMode.END;
@@ -63,13 +63,18 @@ export default class DedeVerse extends Extension {
             details.add_child(this._artist);
             this._playStatus = new St.Label({style_class:'dv-muted'});details.add_child(this._playStatus);
             const controls = new St.BoxLayout({style_class:'dv-player-controls',x_align:Clutter.ActorAlign.CENTER});
+            this._shuffleButton=this._iconButton(controls,'media-playlist-shuffle-symbolic','Aleatório',()=>this._toggleMediaProperty('Shuffle'));this._shuffleButton.x_expand=false;this._shuffleButton.hide();
             for (const [label,method] of [['media-skip-backward-symbolic','Previous'],['media-playback-start-symbolic','PlayPause'],['media-skip-forward-symbolic','Next']]) {
                 const button=this._iconButton(controls,label,method,()=>this._mediaCall(method));
                 button.x_expand=false;if(method==='PlayPause'){this._playIcon=button.get_child();button.add_style_class_name('dv-play-main');}
             }
             
-            this._positionLabel=new St.Label({text:'— / —',style_class:'dv-muted'});media.add_child(this._positionLabel);
-            this._progress=this._makeMeter(media);media.add_child(controls);
+            this._repeatButton=this._iconButton(controls,'media-playlist-repeat-symbolic','Repetir',()=>this._toggleMediaProperty('LoopStatus'));this._repeatButton.x_expand=false;this._repeatButton.hide();
+            this._progress=this._makeMeter(media);
+            const times=new St.BoxLayout({style_class:'dv-row'});
+            this._positionLabel=new St.Label({text:'—',style_class:'dv-muted',x_expand:true});
+            this._durationLabel=new St.Label({text:'—',style_class:'dv-muted'});
+            times.add_child(this._positionLabel);times.add_child(this._durationLabel);media.add_child(times);media.add_child(controls);
             this._missions=this._card('ACTIVE MISSIONS',right);
             this._projectPath=GLib.build_filenamev([GLib.get_user_config_dir(),'dedeverse','projects.json']);
             this._projects=[];this._showDone=false;
@@ -86,9 +91,13 @@ export default class DedeVerse extends Extension {
             for (const [label,url,icon] of [['ChatGPT','https://chatgpt.com/','system-search-symbolic'],['Agenda','https://calendar.google.com/','x-office-calendar-symbolic'],['Gmail','https://mail.google.com/','mail-unread-symbolic'],['GitHub','https://github.com/','applications-development-symbolic'],['Spotify','https://open.spotify.com/','audio-x-generic-symbolic']]){
                 const b=this._iconButton(links,icon,label,()=>{this._menu.close();try { Gio.AppInfo.launch_default_for_uri(url,null); } catch(e){logError(e);}});b.x_expand=false;
             }
-            right.add_child(links);
+            this._root.add_child(links);
+            this._notificationCard=this._card('NOTIFICAÇÕES',left);
+            this._notificationList=new St.BoxLayout({vertical:true,style_class:'dv-calendar'});this._notificationCard.add_child(this._notificationList);
+            this._agendaCard=this._card('AGENDA // HOJE',right);
+            this._agendaList=new St.BoxLayout({vertical:true,style_class:'dv-calendar'});this._agendaCard.add_child(this._agendaList);
             const nativeButton = new St.Button({label:'Agenda e notificações do GNOME  ▾',style_class:'dv-button',can_focus:true});
-            this._root.add_child(nativeButton);
+            links.add_child(nativeButton);nativeButton.label='GNOME';
             this._native = this._menu.box.get_children().map(actor=>({actor,visible:actor.visible}));
             // Keep native actors intact; expose them on demand.
             this._native.forEach(({actor})=>actor.hide());
@@ -96,7 +105,7 @@ export default class DedeVerse extends Extension {
             nativeButton.connect('clicked',()=>{
                 this._nativeOpen=!this._nativeOpen;
                 for(const {actor,visible} of this._native)actor.visible=this._nativeOpen&&visible;
-                nativeButton.label='Agenda e notificações do GNOME  '+(this._nativeOpen?'▴':'▾');
+                nativeButton.label=this._nativeOpen?'GNOME ▴':'GNOME ▾';
             });
             this._menu.box.add_style_class_name('dv-menu');
             this._menu.box.add_style_class_name('dv-native-theme');
@@ -185,9 +194,12 @@ export default class DedeVerse extends Extension {
             if(Boolean(p.done)!==this._showDone)return;
             count++;
             const row=new St.BoxLayout({style_class:'dv-mission'});
-            const label=new St.Label({text:p.name+(p.description?' — '+p.description:''),x_expand:true,y_align:Clutter.ActorAlign.CENTER});
-            label.clutter_text.ellipsize=Pango.EllipsizeMode.END;
-            row.add_child(label);
+            const info=new St.BoxLayout({vertical:true,x_expand:true,y_align:Clutter.ActorAlign.CENTER});
+            const label=new St.Label({text:p.name,style_class:'dv-project-name'});label.clutter_text.ellipsize=Pango.EllipsizeMode.END;info.add_child(label);
+            if(p.description){const desc=new St.Label({text:p.description,style_class:'dv-muted'});desc.clutter_text.ellipsize=Pango.EllipsizeMode.END;info.add_child(desc);}
+            row.add_child(info);
+            if(typeof p.url==='string'&&/^https?:\/\//i.test(p.url)){const b=this._iconButton(row,'external-link-symbolic','Abrir projeto',()=>{this._menu.close();try{Gio.AppInfo.launch_default_for_uri(p.url,null);}catch(e){logError(e);}});b.x_expand=false;}
+            if(/^#[0-9a-f]{6}$/i.test(p.color??''))row.set_style('border-left-color: '+p.color+';');
             const edit=this._iconButton(row,'document-edit-symbolic','Editar',()=>this._editProject(i));edit.x_expand=false;
             const done=this._iconButton(row,p.done?'edit-undo-symbolic':'emblem-ok-symbolic',p.done?'Reativar':'Concluir',()=>{p.done=!p.done;if(!this._saveProjects())p.done=!p.done;this._renderProjects();});done.x_expand=false;
             this._projectList.add_child(row);
@@ -199,12 +211,15 @@ export default class DedeVerse extends Extension {
         const p=this._projects[index]??{};
         const name=new St.Entry({hint_text:'Nome do projeto',text:p.name??'',can_focus:true,style_class:'dv-entry'});
         const desc=new St.Entry({hint_text:'Descrição',text:p.description??'',can_focus:true,style_class:'dv-entry'});
-        this._editor.add_child(name);this._editor.add_child(desc);
+        const url=new St.Entry({hint_text:'Link HTTPS (opcional)',text:p.url??'',can_focus:true,style_class:'dv-entry'});
+        const color=new St.Entry({hint_text:'Cor #RRGGBB',text:p.color??'#a855f7',can_focus:true,style_class:'dv-entry'});
+        this._editor.add_child(name);this._editor.add_child(desc);this._editor.add_child(url);this._editor.add_child(color);
         const actions=new St.BoxLayout({style_class:'dv-row'});
         this._button(actions,'Salvar',()=>{
             const n=name.get_text().trim();if(!n)return;
+            const link=url.get_text().trim();const hex=color.get_text().trim();if((link&&!/^https?:\/\//i.test(link))||!/^#[0-9a-f]{6}$/i.test(hex)){Main.notify('DEDEVERSE','Informe um link HTTP(S) e cor #RRGGBB válidos.');return;}
             const old=this._projects.slice();
-            const item={...p,name:n.slice(0,80),description:desc.get_text().trim().slice(0,120),done:Boolean(p.done)};
+            const item={...p,name:n.slice(0,80),description:desc.get_text().trim().slice(0,120),done:Boolean(p.done),url:link,color:hex};
             if(index<0)this._projects.push(item);else this._projects[index]=item;
             if(!this._saveProjects()){this._projects=old;return;}
             this._editor.destroy_all_children();this._renderProjects();
@@ -227,16 +242,46 @@ export default class DedeVerse extends Extension {
             const ready=files.every(f=>f.query_exists(null));
             this._clock.visible=!ready;this._digitRow.visible=ready;
             if(ready)for(let i=0;i<files.length;i++){
-                const glyph=new St.Bin({width:hhmm[i]===':'?43:86,height:94});
+                const glyph=new St.Bin({width:hhmm[i]===':'?46:99,height:112});
                 glyph.set_style('background-image: url("'+files[i].get_uri()+'"); background-size: contain; background-repeat: no-repeat;');
                 this._digitRow.add_child(glyph);
             }
         }
         const day=now.format('%Y-%m-%d');if(this._lastDay!==day){this._lastDay=day;this._renderCalendar();}
         this._pollPosition();
+        if(!this._lastNativeSync||GLib.get_monotonic_time()-this._lastNativeSync>5000000){this._lastNativeSync=GLib.get_monotonic_time();this._refreshNative();}
         this._weekday.text=['SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA','SÁBADO','DOMINGO'][now.get_day_of_week()-1];
         this._date.text=now.format('%d de %B de %Y').toUpperCase();
 
+    }
+    _refreshNative() {
+        if(!this._notificationList||!this._agendaList)return;
+        const dateMenu=Main.panel.statusArea.dateMenu;
+        const render=(list,lines,empty)=>{
+            const signature=JSON.stringify(lines);
+            if(list._dvSignature===signature)return;
+            list._dvSignature=signature;list.destroy_all_children();
+            for(const line of lines.length?lines:[empty]){
+                const l=new St.Label({text:String(line).slice(0,160),style_class:'dv-native-line'});l.clutter_text.ellipsize=Pango.EllipsizeMode.END;list.add_child(l);
+            }
+        };
+        try{
+            const lines=[];
+            for(const source of Main.messageTray.getSources()){
+                for(const n of source.notifications??[]){
+                    if(n.title)lines.push((source.title?source.title+' · ':'')+n.title);
+                }
+            }
+            render(this._notificationList,lines.slice(-3).reverse(),'Nenhuma notificação');
+        }catch(e){render(this._notificationList,[],'Consulte o menu GNOME');}
+        try{
+            const source=dateMenu._eventSource;
+            const start=new Date();start.setHours(0,0,0,0);const end=new Date(start);end.setDate(end.getDate()+1);
+            if(!source?.hasCalendars){render(this._agendaList,[],'Configure uma agenda nas Contas Online');return;}
+            const events=source.getEvents(start,end);
+            const lines=events.slice(0,3).map(e=>{const d=new Date(e.date??e.start);const time=Number.isNaN(d.getTime())?'':d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · ';return (e.allDay?'Dia inteiro · ':time)+(e.summary??e.title??'Compromisso');});
+            render(this._agendaList,lines,'Nenhum compromisso hoje');
+        }catch(e){render(this._agendaList,[],'Consulte a agenda do GNOME');}
     }
     _system() {
         try {
@@ -277,12 +322,17 @@ export default class DedeVerse extends Extension {
         this._playStatus.text=status==='Playing'?'REPRODUZINDO':status==='Paused'?'PAUSADO':'OFFLINE';
         this._playIcon.icon_name=status==='Playing'?'media-playback-pause-symbolic':'media-playback-start-symbolic';
         this._duration=Number(get('mpris:length')??0);
+        for(const [button,key] of [[this._shuffleButton,'Shuffle'],[this._repeatButton,'LoopStatus']]){
+            const v=this._proxy?.get_cached_property(key)?.deep_unpack();
+            button.visible=v!==undefined;
+            if(v===true||v==='Track'||v==='Playlist')button.add_style_class_name('dv-active');else button.remove_style_class_name('dv-active');
+        }
         const url=get('mpris:artUrl')??'';
         if(url!==this._artUrl){this._artUrl=url;this._loadArt(url);}
     }
     _pollPosition() {
         const proxy=this._proxy;
-        if(!proxy||!this._duration){this._positionLabel.text='— / —';this._progress.update(0);return;}
+        if(!proxy||!this._duration){this._positionLabel.text='—';this._durationLabel.text='—';this._progress.update(0);return;}
         if(this._positionPending)return;
         const cancel=this._cancel;this._positionPending=true;
         proxy.get_connection().call(proxy.get_name(),proxy.get_object_path(),'org.freedesktop.DBus.Properties','Get',new GLib.Variant('(ss)',['org.mpris.MediaPlayer2.Player','Position']),null,Gio.DBusCallFlags.NO_AUTO_START,1500,cancel,(conn,res)=>{
@@ -293,7 +343,7 @@ export default class DedeVerse extends Extension {
                 if(proxy!==this._proxy)return;
                 const position=Number(v.deep_unpack());
                 const fmt=n=>{const sec=Math.max(0,Math.floor(n/1e6));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');};
-                this._positionLabel.text=fmt(position)+' / '+fmt(this._duration);
+                this._positionLabel.text=fmt(position);this._durationLabel.text=fmt(this._duration);
                 this._progress.update(position/this._duration*100);
             }catch(e){}
         });
@@ -312,6 +362,13 @@ export default class DedeVerse extends Extension {
                 this._art.gicon=new Gio.BytesIcon({bytes});
             }catch(e){}
         });
+    }
+    _toggleMediaProperty(key) {
+        const proxy=this._proxy;const old=proxy?.get_cached_property(key)?.deep_unpack();
+        if(old===undefined)return;
+        const value=key==='Shuffle'?new GLib.Variant('b',!old):new GLib.Variant('s',old==='None'?'Playlist':old==='Playlist'?'Track':'None');
+        const cancel=this._cancel;
+        proxy.get_connection().call(proxy.get_name(),proxy.get_object_path(),'org.freedesktop.DBus.Properties','Set',new GLib.Variant('(ssv)',['org.mpris.MediaPlayer2.Player',key,value]),null,Gio.DBusCallFlags.NO_AUTO_START,2000,cancel,(conn,res)=>{try{conn.call_finish(res);}catch(e){if(!cancel.is_cancelled())Main.notify('DEDEVERSE','Controle não suportado pelo player.');}});
     }
     _mediaCall(method) {
         const proxy=this._proxy;if(!proxy)return;
@@ -335,7 +392,7 @@ export default class DedeVerse extends Extension {
         this._watch=this._timer=this._systemTimer=0;
         this._disconnectSpotify();
         this._root?.destroy();
-        this._lastClock=null;this._digitRow=null;this._projectReadError=false;this._projects=null;this._projectList=null;this._editor=null;this._missions=null;
+        this._lastNativeSync=0;this._notificationList=null;this._agendaList=null;this._lastClock=null;this._digitRow=null;this._projectReadError=false;this._projects=null;this._projectList=null;this._editor=null;this._missions=null;
         this._root=this._clock=this._track=this._artist=this._stats=this._focusLabel=this._menu=this._cancel=this._cpu=this._date=this._meters=this._art=this._playIcon=this._playStatus=null;
     }
 }
