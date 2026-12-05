@@ -104,3 +104,17 @@
 .dv-notifications { spacing: 4px; padding: 8px; }
 .dv-notification-row { spacing: 8px; padding: 4px 6px; background-color: #251731; border-radius: 5px; }
 .dv-notification-row StLabel { font-size: 10pt; }
+
+/* 0.6.3.1 Notifications 2.0 */
+.dv-spotify .dv-art { icon-size: 116px; }
+.dv-notification-heading { spacing: 8px; }
+.dv-notification-title { font-size: 14pt; font-weight: bold; color: #f8f5ff; }
+.dv-notification-badge { background-color: #ff245d; color: white; border-radius: 12px; padding: 3px 9px; font-weight: bold; font-size: 10pt; }
+.dv-notification-list { spacing: 3px; }
+.dv-notification-row { spacing: 8px; padding: 5px 8px; background-color: #251731; border-radius: 6px; }
+.dv-notification-row StIcon { -st-icon-style: requested; }
+.dv-notification-details { spacing: 1px; width: 245px; }
+.dv-notification-app { font-weight: bold; color: #ffffff; }
+.dv-notification-body { color: #d5c6e5; }
+.dv-notification-expand { padding: 3px; color: #c7a6f0; font-size: 10pt; border-radius: 5px; }
+.dv-notification-expand:hover, .dv-notification-expand:focus { background-color: #382349; }
