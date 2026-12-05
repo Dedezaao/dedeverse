@@ -95,3 +95,12 @@
 .dv-digits { spacing: 0px; }
 .dv-weekday { padding: 3px 14px; font-size: 11pt; border-radius: 2px; }
 .dv-time .dv-date { font-size: 11pt; font-style: italic; text-align: center; }
+
+/* 0.6.3 Spider Notifications */
+.dv-spotify .dv-art { icon-size: 132px; }
+.dv-spotify .dv-player-controls { padding: 3px; }
+.dv-spotify .dv-player-controls .dv-button { padding: 8px; }
+.dv-spotify .dv-player-controls .dv-play-main { padding: 12px; }
+.dv-notifications { spacing: 4px; padding: 8px; }
+.dv-notification-row { spacing: 8px; padding: 4px 6px; background-color: #251731; border-radius: 5px; }
+.dv-notification-row StLabel { font-size: 10pt; }
