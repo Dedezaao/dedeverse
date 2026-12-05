@@ -4,6 +4,12 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 uuid=dedeverse@dedezaao.github.io
 dest="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$uuid"
 gnome-shell --version | grep -Eq 'GNOME Shell 50(\.|$)' || { echo 'GNOME 50 required'; exit 1; }
+for file in background.webp hero-background.webp card-texture.webp clock-background.webp hero.png; do
+    [[ -s "assets/$file" ]] || { echo "Missing Art Pack: assets/$file"; exit 1; }
+done
+for glyph in 0 1 2 3 4 5 6 7 8 9 colon; do
+    [[ -s "assets/digits/$glyph.png" ]] || { echo "Missing glyph: $glyph"; exit 1; }
+done
 gnome-extensions disable "$uuid" 2>/dev/null || true
 mkdir -p "$dest/assets"
 install -m 644 metadata.json extension.js stylesheet.css "$dest/"
